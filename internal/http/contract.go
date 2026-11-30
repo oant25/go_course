@@ -23,3 +23,9 @@ type healthHandler interface {
 type readyHandler interface {
 	Ready(context.Context, api.ReadyRequestObject) (api.ReadyResponseObject, error)
 }
+type createPositionHandler interface {
+	CreateTripPosition(context.Context, api.CreateTripPositionRequestObject) (api.CreateTripPositionResponseObject, error)
+}
+type listPositionsHandler interface {
+	ListTripPositions(context.Context, api.ListTripPositionsRequestObject) (api.ListTripPositionsResponseObject, error)
+}

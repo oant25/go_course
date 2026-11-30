@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/oant25/go_course/internal/diagnostic"
 	"github.com/oant25/go_course/internal/domain/trip"
 	"github.com/oant25/go_course/internal/infra/postgres/transaction"
 )
@@ -21,12 +22,12 @@ const (
 
 func (r *Repository) Create(ctx context.Context, value trip.Trip) (trip.Trip, error) {
 	t := value.Snapshot()
-	query, args, err := psql.Insert("trips").
+	query, args, err := psql.Insert(tripsTable).
 		Columns(tripColumns...).
 		Values(
 			t.ID, t.UserID, t.DriverID,
 			t.Start.Latitude, t.Start.Longitude, t.End.Latitude, t.End.Longitude,
-			t.Price, t.Status, t.StartedAt, t.FinishedAt, t.CreatedAt, t.UpdatedAt,
+			t.Price, t.Status, t.StartedAt, t.FinishedAt, t.CreatedAt, t.UpdatedAt, t.LastPositionAt,
 		).
 		Suffix("RETURNING " + strings.Join(tripColumns, ", ")).
 		ToSql()
@@ -43,7 +44,7 @@ func (r *Repository) Create(ctx context.Context, value trip.Trip) (trip.Trip, er
 		if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation && pgErr.ConstraintName == activeTripPerDriverIdx {
 			return trip.Trip{}, trip.ErrDriverBusy
 		}
-		return trip.Trip{}, fmt.Errorf("insert trip: %w", err)
+		return trip.Trip{}, fmt.Errorf("insert trip: %w", diagnostic.WithQuery(err, query))
 	}
 	return created, nil
 }
@@ -56,7 +57,7 @@ func (r *Repository) SaveFinished(ctx context.Context, value trip.Trip) (trip.Tr
 	if t.Status != trip.StatusCompleted || t.FinishedAt == nil {
 		return trip.Trip{}, fmt.Errorf("save finished trip: %w", trip.ErrInvalidState)
 	}
-	query, args, err := psql.Update("trips").
+	query, args, err := psql.Update(tripsTable).
 		Set(statusColumn, t.Status).
 		Set("finished_at", t.FinishedAt).
 		Set("updated_at", t.UpdatedAt).
@@ -72,7 +73,7 @@ func (r *Repository) SaveFinished(ctx context.Context, value trip.Trip) (trip.Tr
 		return trip.Trip{}, fmt.Errorf("locked trip changed before update: %w", trip.ErrInvalidState)
 	}
 	if err != nil {
-		return trip.Trip{}, fmt.Errorf("save finished trip: %w", err)
+		return trip.Trip{}, fmt.Errorf("save finished trip: %w", diagnostic.WithQuery(err, query))
 	}
 	return finished, nil
 }

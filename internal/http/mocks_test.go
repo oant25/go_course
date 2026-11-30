@@ -211,3 +211,81 @@ func (mr *MockreadyHandlerMockRecorder) Ready(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Ready", reflect.TypeOf((*MockreadyHandler)(nil).Ready), arg0, arg1)
 }
+
+// MockcreatePositionHandler is a mock of createPositionHandler interface.
+type MockcreatePositionHandler struct {
+	ctrl     *gomock.Controller
+	recorder *MockcreatePositionHandlerMockRecorder
+	isgomock struct{}
+}
+
+// MockcreatePositionHandlerMockRecorder is the mock recorder for MockcreatePositionHandler.
+type MockcreatePositionHandlerMockRecorder struct {
+	mock *MockcreatePositionHandler
+}
+
+// NewMockcreatePositionHandler creates a new mock instance.
+func NewMockcreatePositionHandler(ctrl *gomock.Controller) *MockcreatePositionHandler {
+	mock := &MockcreatePositionHandler{ctrl: ctrl}
+	mock.recorder = &MockcreatePositionHandlerMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockcreatePositionHandler) EXPECT() *MockcreatePositionHandlerMockRecorder {
+	return m.recorder
+}
+
+// CreateTripPosition mocks base method.
+func (m *MockcreatePositionHandler) CreateTripPosition(arg0 context.Context, arg1 api.CreateTripPositionRequestObject) (api.CreateTripPositionResponseObject, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateTripPosition", arg0, arg1)
+	ret0, _ := ret[0].(api.CreateTripPositionResponseObject)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateTripPosition indicates an expected call of CreateTripPosition.
+func (mr *MockcreatePositionHandlerMockRecorder) CreateTripPosition(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateTripPosition", reflect.TypeOf((*MockcreatePositionHandler)(nil).CreateTripPosition), arg0, arg1)
+}
+
+// MocklistPositionsHandler is a mock of listPositionsHandler interface.
+type MocklistPositionsHandler struct {
+	ctrl     *gomock.Controller
+	recorder *MocklistPositionsHandlerMockRecorder
+	isgomock struct{}
+}
+
+// MocklistPositionsHandlerMockRecorder is the mock recorder for MocklistPositionsHandler.
+type MocklistPositionsHandlerMockRecorder struct {
+	mock *MocklistPositionsHandler
+}
+
+// NewMocklistPositionsHandler creates a new mock instance.
+func NewMocklistPositionsHandler(ctrl *gomock.Controller) *MocklistPositionsHandler {
+	mock := &MocklistPositionsHandler{ctrl: ctrl}
+	mock.recorder = &MocklistPositionsHandlerMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MocklistPositionsHandler) EXPECT() *MocklistPositionsHandlerMockRecorder {
+	return m.recorder
+}
+
+// ListTripPositions mocks base method.
+func (m *MocklistPositionsHandler) ListTripPositions(arg0 context.Context, arg1 api.ListTripPositionsRequestObject) (api.ListTripPositionsResponseObject, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListTripPositions", arg0, arg1)
+	ret0, _ := ret[0].(api.ListTripPositionsResponseObject)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListTripPositions indicates an expected call of ListTripPositions.
+func (mr *MocklistPositionsHandlerMockRecorder) ListTripPositions(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTripPositions", reflect.TypeOf((*MocklistPositionsHandler)(nil).ListTripPositions), arg0, arg1)
+}

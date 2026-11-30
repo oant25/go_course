@@ -14,11 +14,6 @@ func Path(id uuid.UUID) string { return "/api/v1/trips/" + id.String() }
 
 func ToAPI(value trip.Trip) api.Trip {
 	t := value.Snapshot()
-	finishedAt := nullable.NewNullNullable[time.Time]()
-	if t.FinishedAt != nil {
-		finishedAt = nullable.NewNullableWithValue(t.FinishedAt.UTC())
-	}
-
 	return api.Trip{
 		Id:       t.ID,
 		UserId:   t.UserID,
@@ -34,7 +29,14 @@ func ToAPI(value trip.Trip) api.Trip {
 		Price:          t.Price,
 		Status:         api.TripStatus(t.Status),
 		StartedAt:      t.StartedAt.UTC(),
-		FinishedAt:     finishedAt,
-		LastPositionAt: nullable.NewNullNullable[time.Time](),
+		FinishedAt:     nullableTime(t.FinishedAt),
+		LastPositionAt: nullableTime(t.LastPositionAt),
 	}
+}
+
+func nullableTime(at *time.Time) nullable.Nullable[time.Time] {
+	if at == nil {
+		return nullable.NewNullNullable[time.Time]()
+	}
+	return nullable.NewNullableWithValue(at.UTC())
 }

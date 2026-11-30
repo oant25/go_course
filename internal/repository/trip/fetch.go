@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/oant25/go_course/internal/diagnostic"
 	"github.com/oant25/go_course/internal/domain/trip"
 	"github.com/oant25/go_course/internal/infra/postgres/transaction"
 )
@@ -25,7 +26,7 @@ func (r *Repository) GetByIDForUpdate(ctx context.Context, id uuid.UUID) (trip.T
 }
 
 func (r *Repository) fetch(ctx context.Context, id uuid.UUID, forUpdate bool) (trip.Trip, error) {
-	builder := psql.Select(tripColumns...).From("trips").Where(sq.Eq{"id": id})
+	builder := psql.Select(tripColumns...).From(tripsTable).Where(sq.Eq{"id": id})
 	if forUpdate {
 		builder = builder.Suffix("FOR UPDATE")
 	}
@@ -42,7 +43,7 @@ func (r *Repository) fetch(ctx context.Context, id uuid.UUID, forUpdate bool) (t
 		return trip.Trip{}, trip.ErrTripNotFound
 	}
 	if err != nil {
-		return trip.Trip{}, fmt.Errorf("select trip: %w", err)
+		return trip.Trip{}, fmt.Errorf("select trip: %w", diagnostic.WithQuery(err, query))
 	}
 	return t, nil
 }

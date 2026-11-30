@@ -48,10 +48,20 @@ func Recover(problems *domainerror.Responder, logger *slog.Logger, bufferLimit i
 			}()
 			if len(resolve) > 0 {
 				state.Route = resolve[0](r)
+				if limit := responseLimit(state, bufferLimit); limit != bufferLimit {
+					buffer = response.New(limit)
+				}
 			}
 			next.ServeHTTP(buffer, r)
 		})
 	}
+}
+
+func responseLimit(state *requeststate.State, limit int) int {
+	if state.Method == http.MethodGet && state.Route == "/api/v1/trips/{tripId}/positions" {
+		return response.Unlimited
+	}
+	return limit
 }
 
 func boundedMethod(method string) string {

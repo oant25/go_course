@@ -25,7 +25,7 @@ const validBody = `{"user_id":"10000000-0000-0000-0000-000000000001","driver_id"
 
 func routerFor(t *testing.T, create *MockcreateHandler, get *MockgetHandler, finish *MockfinishHandler, ready *MockreadyHandler) http.Handler {
 	t.Helper()
-	router, err := transport.NewRouter(transport.NewServer(create, get, finish, health.New(), ready), slog.New(slog.NewJSONHandler(io.Discard, nil)), 1<<20)
+	router, err := transport.NewRouter(transport.NewServer(create, get, finish, health.New(), ready, nil, nil), slog.New(slog.NewJSONHandler(io.Discard, nil)), 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,7 @@ import (
 
 type Config struct {
 	Telemetry       Telemetry
+	Positions       Positions
 	ServiceName     string
 	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
@@ -43,6 +44,7 @@ func Load() (Config, error) {
 	cfg := Config{
 		ServiceName:     r.string("OTEL_SERVICE_NAME"),
 		Telemetry:       r.telemetry(),
+		Positions:       r.positions(),
 		LogLevel:        r.logLevel("LOG_LEVEL"),
 		ShutdownTimeout: r.duration("SHUTDOWN_TIMEOUT"),
 		HTTP: HTTP{

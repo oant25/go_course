@@ -9,6 +9,8 @@ import (
 
 var ErrTooLarge = errors.New("response exceeds buffer limit")
 
+const Unlimited = -1
+
 type Buffer struct {
 	header http.Header
 	body   bytes.Buffer
@@ -33,7 +35,7 @@ func (b *Buffer) Write(data []byte) (int, error) {
 	if b.err != nil {
 		return 0, b.err
 	}
-	if len(data) > b.limit-b.body.Len() {
+	if b.limit != Unlimited && len(data) > b.limit-b.body.Len() {
 		b.err = ErrTooLarge
 		return 0, b.err
 	}

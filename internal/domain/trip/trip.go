@@ -27,11 +27,12 @@ type State struct {
 	End      Point
 	Price    int64
 
-	Status     Status
-	StartedAt  time.Time
-	FinishedAt *time.Time
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	Status         Status
+	StartedAt      time.Time
+	FinishedAt     *time.Time
+	LastPositionAt *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 type Trip struct {
@@ -61,12 +62,14 @@ func Restore(state State) (Trip, error) {
 	state.CreatedAt = state.CreatedAt.UTC()
 	state.UpdatedAt = state.UpdatedAt.UTC()
 	state.FinishedAt = copyTime(state.FinishedAt)
+	state.LastPositionAt = copyTime(state.LastPositionAt)
 	return Trip{state: state}, nil
 }
 
 func (t Trip) Snapshot() State {
 	state := t.state
 	state.FinishedAt = copyTime(state.FinishedAt)
+	state.LastPositionAt = copyTime(state.LastPositionAt)
 	return state
 }
 

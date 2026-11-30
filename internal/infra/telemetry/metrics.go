@@ -41,9 +41,9 @@ func (r *Reporter) Warn(ctx context.Context, component string, err error) {
 }
 
 type Business struct {
-	meter              metric.Meter
-	created, completed metric.Int64Counter
-	logger             *slog.Logger
+	meter                              metric.Meter
+	created, completed, positionsSaved metric.Int64Counter
+	logger                             *slog.Logger
 }
 
 func NewBusiness(provider metric.MeterProvider, logger *slog.Logger) (*Business, error) {
@@ -56,7 +56,11 @@ func NewBusiness(provider metric.MeterProvider, logger *slog.Logger) (*Business,
 	if err != nil {
 		return nil, err
 	}
-	return &Business{meter: meter, created: created, completed: completed, logger: logger}, nil
+	positionsSaved, err := meter.Int64Counter("tripgo.positions.saved", metric.WithUnit("{position}"))
+	if err != nil {
+		return nil, err
+	}
+	return &Business{meter: meter, created: created, completed: completed, positionsSaved: positionsSaved, logger: logger}, nil
 }
 
 func (b *Business) TripCreated(ctx context.Context, id uuid.UUID) {
@@ -67,6 +71,10 @@ func (b *Business) TripCreated(ctx context.Context, id uuid.UUID) {
 func (b *Business) TripCompleted(ctx context.Context, id uuid.UUID) {
 	b.completed.Add(ctx, 1)
 	b.logger.InfoContext(ctx, "trip completed", "trip_id", id.String())
+}
+
+func (b *Business) PositionSaved(ctx context.Context) {
+	b.positionsSaved.Add(ctx, 1)
 }
 
 func (b *Business) RegisterActive(reader activeTripReader, timeout time.Duration, reporter *Reporter) (metric.Registration, error) {

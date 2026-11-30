@@ -53,7 +53,7 @@ func database(t *testing.T) *pgxpool.Pool {
 	if err != nil {
 		t.Fatal("connect to integration PostgreSQL failed")
 	}
-	schema := "lr2_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	schema := "trip_test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	quoted := pgx.Identifier{schema}.Sanitize()
 	t.Cleanup(func() {
 		cleanup, done := context.WithTimeout(context.Background(), testTimeout)
@@ -79,20 +79,25 @@ func database(t *testing.T) *pgxpool.Pool {
 		t.Fatal("create integration pool failed")
 	}
 	t.Cleanup(pool.Close)
-	for _, name := range []string{"00001_create_trips.sql", "00002_create_trip_status_history.sql"} {
+	applyTestMigrations(t, ctx, pool, "00001_create_trips.sql", "00002_create_trip_status_history.sql", positionsMigration)
+	return pool
+}
+
+func applyTestMigrations(t *testing.T, ctx context.Context, pool *pgxpool.Pool, names ...string) {
+	t.Helper()
+	for _, name := range names {
 		data, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", name))
 		if err != nil {
 			t.Fatal(err)
 		}
 		up, _, found := strings.Cut(string(data), "-- +goose Down")
 		if !found {
-			t.Fatalf("migration %s has no Down section", name)
+			t.Fatalf("в миграции %s отсутствует раздел Down", name)
 		}
 		if _, err := pool.Exec(ctx, up); err != nil {
-			t.Fatalf("apply %s: %v", name, err)
+			t.Fatalf("применение миграции %s: %v", name, err)
 		}
 	}
-	return pool
 }
 
 func input() model.CreateTripInput {
@@ -133,7 +138,7 @@ func (s scenarios) Finish(ctx context.Context, id uuid.UUID) (trip.Trip, error) 
 
 func newRouter(pool *pgxpool.Pool, trips scenarios) (http.Handler, error) {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	server := transport.NewServer(createhttp.New(trips.create), gethttp.New(trips.get), finishhttp.New(trips.finish), health.New(), ready.New(pool, testTimeout))
+	server := transport.NewServer(createhttp.New(trips.create), gethttp.New(trips.get), finishhttp.New(trips.finish), health.New(), ready.New(pool, testTimeout), nil, nil)
 	return transport.NewRouter(server, logger, 1<<20)
 }
 

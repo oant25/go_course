@@ -20,6 +20,9 @@ func validEnvironment(t *testing.T) map[string]string {
 		"OTEL_METRIC_EXPORT_INTERVAL": "10000", "OTEL_METRIC_EXPORT_TIMEOUT": "5000",
 		"OTEL_BSP_SCHEDULE_DELAY": "5000", "OTEL_BSP_MAX_QUEUE_SIZE": "2048", "OTEL_BSP_MAX_EXPORT_BATCH_SIZE": "512",
 		"TELEMETRY_ERROR_LOG_INTERVAL": "30s",
+		pushHTTPURLEnv:                 pushBaseURL,
+		positionCheckIntervalEnv:       "7s", positionStaleAfterEnv: "90s",
+		positionWorkersEnv: "3", positionQueueSizeEnv: "72", pushRequestTimeoutEnv: "1500ms",
 
 		"OTEL_SERVICE_NAME": "trip-service", "LOG_LEVEL": "info", "SHUTDOWN_TIMEOUT": "10s",
 		"HTTP_ADDR": ":8080", "HTTP_RESPONSE_BUFFER_BYTES": "1048576",
@@ -42,6 +45,22 @@ func TestLoad(t *testing.T) {
 	}
 	if cfg.ServiceName != "trip-service" || cfg.LogLevel != slog.LevelInfo || cfg.HTTP.ResponseBufferBytes != 1<<20 || cfg.HTTP.Addr != ":8080" || cfg.DB.MinConns != 0 || cfg.DB.MaxConns != 10 || cfg.DB.QueryTimeout != 3*time.Second || cfg.ShutdownTimeout != 10*time.Second {
 		t.Fatalf("unexpected parsed configuration (database URL omitted)")
+	}
+}
+
+func TestLoadPositions(t *testing.T) {
+	validEnvironment(t)
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := config.Positions{
+		CheckInterval: 7 * time.Second, StaleAfter: 90 * time.Second,
+		RequestTimeout: 1500 * time.Millisecond, Workers: 3, QueueSize: 72,
+		PushURL: pushBaseURL,
+	}
+	if cfg.Positions != want {
+		t.Fatalf("настройки опроса = %+v, ожидалось %+v", cfg.Positions, want)
 	}
 }
 
@@ -77,6 +96,13 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		{maxConnsEnv, "1.5"},
 		{"HTTP_RESPONSE_BUFFER_BYTES", "1023"},
 		{"DATABASE_QUERY_TIMEOUT", "0"},
+		{positionCheckIntervalEnv, "0s"},
+		{positionStaleAfterEnv, "-1s"},
+		{pushRequestTimeoutEnv, "broken"},
+		{positionWorkersEnv, "0"},
+		{positionQueueSizeEnv, "0"},
+		{pushHTTPURLEnv, "ftp://push.invalid"},
+		{pushHTTPURLEnv, pushBaseURL + "/extra"},
 	} {
 		t.Run(tc.name+"="+tc.value, func(t *testing.T) {
 			t.Setenv(tc.name, tc.value)
@@ -107,5 +133,12 @@ const (
 )
 
 const (
-	minConnsEnv = "DATABASE_MIN_CONNS"
+	minConnsEnv              = "DATABASE_MIN_CONNS"
+	positionCheckIntervalEnv = "POSITION_CHECK_INTERVAL"
+	positionStaleAfterEnv    = "POSITION_STALE_AFTER"
+	positionWorkersEnv       = "POSITION_WORKERS"
+	positionQueueSizeEnv     = "POSITION_QUEUE_SIZE"
+	pushHTTPURLEnv           = "PUSH_HTTP_URL"
+	pushRequestTimeoutEnv    = "PUSH_REQUEST_TIMEOUT"
+	pushBaseURL              = "http://push.invalid:8090"
 )

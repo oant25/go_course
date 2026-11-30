@@ -47,6 +47,21 @@ func Safe(err error) error {
 	return errors.New(message)
 }
 
+type queryError struct {
+	cause error
+	sql   string
+}
+
+func (e *queryError) Error() string { return e.cause.Error() }
+func (e *queryError) Unwrap() error { return e.cause }
+
+func WithQuery(err error, query string) error {
+	if err == nil {
+		return nil
+	}
+	return &queryError{cause: err, sql: SafeSQL(query)}
+}
+
 func Attributes(err error) []slog.Attr {
 	if err == nil {
 		return nil
@@ -68,8 +83,37 @@ func Attributes(err error) []slog.Attr {
 	}
 	visit(err, 0)
 	attrs := []slog.Attr{slog.String("error_type", Kind(err)), slog.Any("error_chain", chain)}
-	if state := SQLState(err); state != "" {
-		attrs = append(attrs, slog.String("sqlstate", state))
+	state := SQLState(err)
+	if state != "" {
+		attrs = append(attrs, slog.String("sqlstate", state), slog.String("db_error", databaseMessage(state)))
+	}
+	if query, ok := errors.AsType[*queryError](err); ok && query.sql != "" {
+		attrs = append(attrs, slog.String("db_query", query.sql))
 	}
 	return attrs
+}
+
+func databaseMessage(state string) string {
+	switch state {
+	case "23502":
+		return "обязательное поле равно NULL"
+	case "23503":
+		return "нарушение внешнего ключа"
+	case "23505":
+		return "нарушение уникальности"
+	case "23514":
+		return "нарушение ограничения CHECK"
+	case "40001":
+		return "ошибка сериализации транзакции"
+	case "40P01":
+		return "взаимная блокировка транзакций"
+	case "42P01":
+		return "таблица не существует"
+	case "42703":
+		return "колонка не существует"
+	case "57014":
+		return "запрос отменён PostgreSQL"
+	default:
+		return "PostgreSQL вернул ошибку"
+	}
 }

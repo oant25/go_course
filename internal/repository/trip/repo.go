@@ -14,7 +14,7 @@ var psql = sq.StatementBuilder.PlaceholderFormat(sq.Dollar)
 var tripColumns = []string{
 	"id", "user_id", "driver_id",
 	"start_latitude", "start_longitude", "end_latitude", "end_longitude",
-	"price", statusColumn, "started_at", "finished_at", "created_at", "updated_at",
+	"price", statusColumn, "started_at", "finished_at", "created_at", "updated_at", lastPositionColumn,
 }
 
 type Repository struct {
@@ -34,5 +34,7 @@ func (r *Repository) executor(ctx context.Context) executor {
 }
 
 const (
-	statusColumn = "status"
+	statusColumn       = "status"
+	tripsTable         = "trips"
+	lastPositionColumn = "last_position_at"
 )

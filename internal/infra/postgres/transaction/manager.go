@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/oant25/go_course/internal/diagnostic"
 )
 
 var ErrNestedTransaction = errors.New("nested transactions are not supported")
@@ -35,7 +37,7 @@ func (m *Manager) Do(ctx context.Context, fn func(context.Context) error) (err e
 	tx, err := m.pool.BeginTx(beginCtx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	cancelBegin()
 	if err != nil {
-		return fmt.Errorf("begin transaction: %w", err)
+		return fmt.Errorf("begin transaction: %w", diagnostic.WithQuery(err, "BEGIN"))
 	}
 	committed := false
 	defer func() {
@@ -45,7 +47,7 @@ func (m *Manager) Do(ctx context.Context, fn func(context.Context) error) (err e
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), m.queryTimeout)
 		defer cancel()
 		if rollbackErr := tx.Rollback(cleanupCtx); rollbackErr != nil && !errors.Is(rollbackErr, pgx.ErrTxClosed) {
-			err = errors.Join(err, fmt.Errorf("rollback transaction: %w", rollbackErr))
+			err = errors.Join(err, fmt.Errorf("rollback transaction: %w", diagnostic.WithQuery(rollbackErr, "ROLLBACK")))
 		}
 	}()
 	if err := fn(context.WithValue(ctx, contextKey{}, tx)); err != nil {
@@ -54,7 +56,7 @@ func (m *Manager) Do(ctx context.Context, fn func(context.Context) error) (err e
 	commitCtx, cancelCommit := context.WithTimeout(ctx, m.queryTimeout)
 	defer cancelCommit()
 	if err := tx.Commit(commitCtx); err != nil {
-		return fmt.Errorf("commit transaction: %w", err)
+		return fmt.Errorf("commit transaction: %w", diagnostic.WithQuery(err, "COMMIT"))
 	}
 	committed = true
 	return nil

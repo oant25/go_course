@@ -4,29 +4,29 @@ export
 
 OPENAPI_SPEC   := contracts/openapi/trip-service.openapi.yaml
 MIGRATIONS_DIR := migrations
-GOOSE          := go tool goose -dir $(MIGRATIONS_DIR) postgres "$(DATABASE_URL)"
+GOOSE          := go tool goose -dir $(MIGRATIONS_DIR) postgres "$$DATABASE_URL"
 
 .PHONY: generate generate-openapi generate-mocks migrate migrate-down migrate-reset migrate-status run build tidy
 
 generate: generate-openapi generate-mocks
 
 generate-mocks:
-	go generate ./internal/usecase/... ./internal/infra/postgres/transaction/... ./internal/infra/telemetry/... ./internal/http/...
+	go generate ./internal/usecase/... ./internal/worker/... ./internal/infra/postgres/transaction/... ./internal/infra/telemetry/... ./internal/http/...
 
 generate-openapi:
 	go tool oapi-codegen -config openapi.yaml $(OPENAPI_SPEC)
 
 migrate:
-	$(GOOSE) up
+	@$(GOOSE) up
 
 migrate-down:
-	$(GOOSE) down
+	@$(GOOSE) down
 
 migrate-reset:
-	$(GOOSE) reset
+	@$(GOOSE) reset
 
 migrate-status:
-	$(GOOSE) status
+	@$(GOOSE) status
 
 run:
 	go run ./cmd/trip-service
@@ -52,7 +52,7 @@ test-unit:
 
 test-integration:
 	@test -n "$${DATABASE_URL:-}" || { echo 'Для интеграционных тестов требуется DATABASE_URL' >&2; exit 1; }
-	go test -race -count=2 -tags=integration ./internal/repository/...
+	go test -race -count=2 -tags=integration ./internal/repository/... ./internal/gateway/...
 
 lint:
 	$(GOLANGCI_LINT) run

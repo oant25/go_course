@@ -22,7 +22,7 @@ func Tracing(provider trace.TracerProvider, problems *domainerror.Responder, lim
 		adapter := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			state := requeststate.From(r.Context())
 			state.Context = r.Context()
-			local := response.New(limit)
+			local := response.New(responseLimit(state, limit))
 			defer func() {
 				if value := recover(); value != nil {
 					state.Panic = value

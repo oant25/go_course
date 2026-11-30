@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/oant25/go_course/internal/diagnostic"
 	"github.com/oant25/go_course/internal/domain/trip"
 )
 
@@ -23,7 +24,7 @@ func (r *Repository) AddStatusChange(ctx context.Context, tripID uuid.UUID, from
 	defer cancel()
 
 	if _, err := r.executor(ctx).Exec(ctx, query, args...); err != nil {
-		return fmt.Errorf("insert status change: %w", err)
+		return fmt.Errorf("insert status change: %w", diagnostic.WithQuery(err, query))
 	}
 	return nil
 }
