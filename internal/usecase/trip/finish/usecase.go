@@ -10,14 +10,19 @@ import (
 )
 
 type Usecase struct {
-	events recorder
-	repo   tripRepository
-	tx     txManager
-	clock  clock
+	events    recorder
+	publisher completionPublisher
+	repo      tripRepository
+	tx        txManager
+	clock     clock
 }
 
 func New(repo tripRepository, tx txManager, clock clock, events recorder) *Usecase {
 	return &Usecase{repo: repo, tx: tx, clock: clock, events: events}
+}
+
+func NewWithPublisher(repo tripRepository, tx txManager, clock clock, events recorder, publisher completionPublisher) *Usecase {
+	return &Usecase{repo: repo, tx: tx, clock: clock, events: events, publisher: publisher}
 }
 
 func (u *Usecase) Execute(ctx context.Context, id uuid.UUID) (trip.Trip, error) {
@@ -44,5 +49,8 @@ func (u *Usecase) Execute(ctx context.Context, id uuid.UUID) (trip.Trip, error) 
 		return trip.Trip{}, fmt.Errorf("finish trip transaction: %w", err)
 	}
 	u.events.TripCompleted(ctx, finished.Snapshot().ID)
+	if u.publisher != nil {
+		u.publisher.PublishCompleted(ctx, finished)
+	}
 	return finished, nil
 }

@@ -1,101 +1,110 @@
 package push
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
-	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
-	"go.opentelemetry.io/otel/metric/noop"
+	"go.opentelemetry.io/otel/attribute"
+	otelcodes "go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
-)
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 
-const (
-	pushPath        = "/api/v1/push"
-	requestPosition = "REQUEST_POSITION"
+	pushv1 "github.com/oant25/go_course/internal/generated/push/v1"
 )
 
 type Client struct {
-	client    *http.Client
-	transport *http.Transport
-	endpoint  string
+	conn     *grpc.ClientConn
+	push     pushv1.PushServiceClient
+	timeout  time.Duration
+	tracer   trace.Tracer
+	duration metric.Float64Histogram
 }
 
-type HTTPError struct {
-	StatusCode int
-}
-
-func (e *HTTPError) Error() string {
-	return fmt.Sprintf("Push Service ответил HTTP %d", e.StatusCode)
-}
-
-func (e *HTTPError) HTTPStatusCode() int { return e.StatusCode }
-
-type TransportError struct {
+type rpcError struct {
+	code  codes.Code
 	cause error
 }
 
-func (e *TransportError) Error() string { return "сбой транспорта Push Service" }
-func (e *TransportError) Unwrap() error { return e.cause }
+func (e *rpcError) Error() string { return fmt.Sprintf("Push Service вернул код %s", e.code) }
+func (e *rpcError) Unwrap() error { return e.cause }
 
-type pushRequest struct {
-	RequestID   string            `json:"request_id"`
-	RecipientID uuid.UUID         `json:"recipient_id"`
-	Kind        string            `json:"kind"`
-	Data        map[string]string `json:"data"`
+func (e *rpcError) GRPCStatus() *status.Status {
+	return status.New(e.code, e.Error())
 }
 
-func New(baseURL string, timeout time.Duration, traces trace.TracerProvider) *Client {
-	transport := &http.Transport{}
-	instrumented := otelhttp.NewTransport(transport,
-		otelhttp.WithTracerProvider(traces),
-		otelhttp.WithMeterProvider(noop.NewMeterProvider()),
-		otelhttp.WithPropagators(propagation.TraceContext{}),
-	)
-	return &Client{
-		client:    &http.Client{Timeout: timeout, Transport: instrumented, CheckRedirect: refuseRedirect},
-		transport: transport,
-		endpoint:  strings.TrimRight(baseURL, "/") + pushPath,
+func (e *rpcError) Is(target error) bool {
+	return e.code == codes.Canceled && target == context.Canceled ||
+		e.code == codes.DeadlineExceeded && target == context.DeadlineExceeded
+}
+
+func New(addr string, timeout time.Duration, traces trace.TracerProvider, meter metric.Meter) (*Client, error) {
+	duration, err := meter.Float64Histogram("rpc.client.duration", metric.WithUnit("s"),
+		metric.WithExplicitBucketBoundaries(.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10))
+	if err != nil {
+		return nil, fmt.Errorf("создание метрики вызовов Push Service: %w", err)
 	}
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithDisableRetry())
+	if err != nil {
+		return nil, fmt.Errorf("создание gRPC-клиента Push Service: %w", err)
+	}
+	return &Client{
+		conn: conn, push: pushv1.NewPushServiceClient(conn), timeout: timeout,
+		tracer: traces.Tracer("tripgo.push"), duration: duration,
+	}, nil
 }
-
-func refuseRedirect(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
 
 func (c *Client) RequestPosition(ctx context.Context, driverID, tripID uuid.UUID) error {
 	id, err := uuid.NewRandom()
 	if err != nil {
 		return fmt.Errorf("создание идентификатора команды: %w", err)
 	}
-	payload := pushRequest{RequestID: id.String(), RecipientID: driverID, Kind: requestPosition, Data: map[string]string{"trip_id": tripID.String()}}
-	body, err := json.Marshal(payload)
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+
+	method := attribute.String("rpc.method", "SendPush")
+	ctx, span := c.tracer.Start(ctx, strings.TrimPrefix(pushv1.PushService_SendPush_FullMethodName, "/"),
+		trace.WithSpanKind(trace.SpanKindClient),
+		trace.WithAttributes(method, attribute.String("rpc.system", "grpc"),
+			attribute.String("rpc.service", pushv1.PushService_ServiceDesc.ServiceName)),
+	)
+	defer span.End()
+
+	start := time.Now()
+	_, err = c.push.SendPush(withTraceMetadata(ctx), &pushv1.SendPushRequest{
+		RequestId: id.String(), RecipientId: driverID.String(), Kind: pushv1.PushKind_PUSH_KIND_REQUEST_POSITION,
+		Data: map[string]string{"trip_id": tripID.String()},
+	})
+	code := status.Code(err)
+	codeAttr := attribute.Int("rpc.grpc.status_code", int(code))
+	c.duration.Record(ctx, time.Since(start).Seconds(), metric.WithAttributes(method, codeAttr))
+	span.SetAttributes(codeAttr)
 	if err != nil {
-		return fmt.Errorf("кодирование команды: %w", err)
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
-	if err != nil {
-		return &TransportError{cause: err}
-	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return &TransportError{cause: err}
-	}
-	defer func() { _ = resp.Body.Close() }()
-	_, readErr := io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-	if resp.StatusCode != http.StatusAccepted {
-		return &HTTPError{StatusCode: resp.StatusCode}
-	}
-	if readErr != nil {
-		return &TransportError{cause: readErr}
+		span.SetStatus(otelcodes.Error, code.String())
+		return &rpcError{code: code, cause: err}
 	}
 	return nil
 }
 
-func (c *Client) Close() { c.transport.CloseIdleConnections() }
+func withTraceMetadata(ctx context.Context) context.Context {
+	carrier := propagation.MapCarrier{}
+	propagation.TraceContext{}.Inject(ctx, carrier)
+	md, _ := metadata.FromOutgoingContext(ctx)
+	if md == nil {
+		md = make(metadata.MD, len(carrier))
+	}
+	for key, value := range carrier {
+		md.Set(key, value)
+	}
+	return metadata.NewOutgoingContext(ctx, md)
+}
+
+func (c *Client) Close() error { return c.conn.Close() }

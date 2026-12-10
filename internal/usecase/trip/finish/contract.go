@@ -26,3 +26,7 @@ type clock interface{ Now() time.Time }
 type recorder interface {
 	TripCompleted(context.Context, uuid.UUID)
 }
+
+type completionPublisher interface {
+	PublishCompleted(context.Context, trip.Trip)
+}

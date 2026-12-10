@@ -20,11 +20,15 @@ func validEnvironment(t *testing.T) map[string]string {
 		"OTEL_METRIC_EXPORT_INTERVAL": "10000", "OTEL_METRIC_EXPORT_TIMEOUT": "5000",
 		"OTEL_BSP_SCHEDULE_DELAY": "5000", "OTEL_BSP_MAX_QUEUE_SIZE": "2048", "OTEL_BSP_MAX_EXPORT_BATCH_SIZE": "512",
 		"TELEMETRY_ERROR_LOG_INTERVAL": "30s",
-		pushHTTPURLEnv:                 pushBaseURL,
-		positionCheckIntervalEnv:       "7s", positionStaleAfterEnv: "90s",
+		pushGRPCAddrEnv:                pushAddr,
+		"GRPC_ADDR":                    ":9091", "BROKER_BROKERS": "broker.invalid:9092, [::1]:9092",
+		"TRIP_EVENTS_TOPIC": "trip.events.v1", "TRIP_COMMANDS_TOPIC": "trip.commands.v1",
+		"TRIP_COMMANDS_DLQ_TOPIC": "trip.commands.v1.dlq", "CONSUMER_GROUP": testServiceName,
+		"CONSUMER_WORKERS": "4", "BROKER_REQUEST_TIMEOUT": "3s",
+		positionCheckIntervalEnv: "7s", positionStaleAfterEnv: "90s",
 		positionWorkersEnv: "3", positionQueueSizeEnv: "72", pushRequestTimeoutEnv: "1500ms",
 
-		"OTEL_SERVICE_NAME": "trip-service", "LOG_LEVEL": "info", "SHUTDOWN_TIMEOUT": "10s",
+		"OTEL_SERVICE_NAME": testServiceName, "LOG_LEVEL": "info", "SHUTDOWN_TIMEOUT": "10s",
 		"HTTP_ADDR": ":8080", "HTTP_RESPONSE_BUFFER_BYTES": "1048576",
 		"HTTP_READ_TIMEOUT": "5s", "HTTP_READ_HEADER_TIMEOUT": "2s", "HTTP_WRITE_TIMEOUT": "10s", "HTTP_IDLE_TIMEOUT": "60s",
 		"DATABASE_URL": "postgres://user:secret_marker@localhost:5432/trips", maxConnsEnv: "10", minConnsEnv: "0",
@@ -43,7 +47,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.ServiceName != "trip-service" || cfg.LogLevel != slog.LevelInfo || cfg.HTTP.ResponseBufferBytes != 1<<20 || cfg.HTTP.Addr != ":8080" || cfg.DB.MinConns != 0 || cfg.DB.MaxConns != 10 || cfg.DB.QueryTimeout != 3*time.Second || cfg.ShutdownTimeout != 10*time.Second {
+	if cfg.ServiceName != testServiceName || cfg.LogLevel != slog.LevelInfo || cfg.HTTP.ResponseBufferBytes != 1<<20 || cfg.HTTP.Addr != ":8080" || cfg.DB.MinConns != 0 || cfg.DB.MaxConns != 10 || cfg.DB.QueryTimeout != 3*time.Second || cfg.ShutdownTimeout != 10*time.Second {
 		t.Fatalf("unexpected parsed configuration (database URL omitted)")
 	}
 }
@@ -57,7 +61,7 @@ func TestLoadPositions(t *testing.T) {
 	want := config.Positions{
 		CheckInterval: 7 * time.Second, StaleAfter: 90 * time.Second,
 		RequestTimeout: 1500 * time.Millisecond, Workers: 3, QueueSize: 72,
-		PushURL: pushBaseURL,
+		PushAddr: pushAddr,
 	}
 	if cfg.Positions != want {
 		t.Fatalf("настройки опроса = %+v, ожидалось %+v", cfg.Positions, want)
@@ -101,8 +105,10 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		{pushRequestTimeoutEnv, "broken"},
 		{positionWorkersEnv, "0"},
 		{positionQueueSizeEnv, "0"},
-		{pushHTTPURLEnv, "ftp://push.invalid"},
-		{pushHTTPURLEnv, pushBaseURL + "/extra"},
+		{pushGRPCAddrEnv, "http://" + pushAddr},
+		{pushGRPCAddrEnv, pushAddr + "/extra"},
+		{"BROKER_BROKERS", "broker.invalid:0"},
+		{"GRPC_ADDR", ":70000"},
 	} {
 		t.Run(tc.name+"="+tc.value, func(t *testing.T) {
 			t.Setenv(tc.name, tc.value)
@@ -130,6 +136,7 @@ const (
 	exportEndpointEnv     = "OTEL_EXPORTER_OTLP_ENDPOINT"
 	exportTimeoutEnv      = "OTEL_EXPORTER_OTLP_TIMEOUT"
 	maxConnsEnv           = "DATABASE_MAX_CONNS"
+	testServiceName       = "trip-service"
 )
 
 const (
@@ -138,7 +145,7 @@ const (
 	positionStaleAfterEnv    = "POSITION_STALE_AFTER"
 	positionWorkersEnv       = "POSITION_WORKERS"
 	positionQueueSizeEnv     = "POSITION_QUEUE_SIZE"
-	pushHTTPURLEnv           = "PUSH_HTTP_URL"
+	pushGRPCAddrEnv          = "PUSH_GRPC_ADDR"
 	pushRequestTimeoutEnv    = "PUSH_REQUEST_TIMEOUT"
-	pushBaseURL              = "http://push.invalid:8090"
+	pushAddr                 = "push.invalid:9090"
 )

@@ -10,8 +10,11 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/metric"
+	"google.golang.org/grpc"
 
 	"github.com/oant25/go_course/internal/gateway/push"
+	"github.com/oant25/go_course/internal/infra/kafka"
 	"github.com/oant25/go_course/internal/infra/telemetry"
 	"github.com/oant25/go_course/internal/worker/positions"
 )
@@ -19,9 +22,14 @@ import (
 type App struct {
 	telemetry       *telemetry.Runtime
 	server          *http.Server
+	grpcServer      *grpc.Server
+	grpcAddr        string
 	pool            *pgxpool.Pool
 	poller          *positions.Pool
 	push            *push.Client
+	publisher       *kafka.Publisher
+	consumer        *kafka.Consumer
+	lag             metric.Registration
 	logger          *slog.Logger
 	shutdownTimeout time.Duration
 }
@@ -46,21 +54,32 @@ func (a *App) Run(ctx context.Context) (runErr error) {
 	if err != nil {
 		return fmt.Errorf("listen HTTP: %w", err)
 	}
-	a.poller.Start(context.WithoutCancel(ctx))
-	a.logger.InfoContext(ctx, "service started", "address", listener.Addr().String())
-	stopped := make(chan error, 1)
-	go func() { stopped <- a.server.Serve(listener) }()
+	grpcListener, err := listenerConfig.Listen(ctx, "tcp", a.grpcAddr)
+	if err != nil {
+		return errors.Join(fmt.Errorf("listen gRPC: %w", err), listener.Close())
+	}
+	workCtx := context.WithoutCancel(ctx)
+	a.poller.Start(workCtx)
+	a.consumer.Start(workCtx)
+	a.logger.InfoContext(ctx, "service started", "address", listener.Addr().String(), "grpc_address", grpcListener.Addr().String())
+	type serveResult struct {
+		name string
+		err  error
+	}
+	stopped := make(chan serveResult, 2)
+	go func() { stopped <- serveResult{name: "HTTP", err: a.server.Serve(listener)} }()
+	go func() { stopped <- serveResult{name: "gRPC", err: a.grpcServer.Serve(grpcListener)} }()
 	select {
 	case <-ctx.Done():
 		return nil
-	case err := <-stopped:
-		if errors.Is(err, http.ErrServerClosed) && ctx.Err() != nil {
+	case result := <-stopped:
+		if ctx.Err() != nil {
 			return nil
 		}
-		if err == nil {
-			return errors.New("HTTP server stopped unexpectedly")
+		if result.err == nil {
+			return fmt.Errorf("%s server stopped unexpectedly", result.name)
 		}
-		return fmt.Errorf("serve HTTP: %w", err)
+		return fmt.Errorf("serve %s: %w", result.name, result.err)
 	}
 }
 
@@ -76,6 +95,32 @@ func awaitShutdown(ctx context.Context, shutdown func(context.Context) error) er
 }
 
 func (a *App) shutdown(ctx context.Context) error {
+	result := a.shutdownTransports(ctx)
+	consumerDone := make(chan error, 1)
+	go func() { consumerDone <- a.consumer.Shutdown(ctx) }()
+	if err := a.poller.Shutdown(ctx); err != nil {
+		result = errors.Join(result, fmt.Errorf("остановка опроса координат: %w", err))
+	}
+	if err := <-consumerDone; err != nil {
+		result = errors.Join(result, fmt.Errorf("остановка консьюмера: %w", err))
+	}
+	if err := a.push.Close(); err != nil {
+		result = errors.Join(result, fmt.Errorf("закрытие клиента Push Service: %w", err))
+	}
+	if err := a.telemetry.Shutdown(ctx); err != nil {
+		result = errors.Join(result, fmt.Errorf("shutdown telemetry: %w", err))
+	}
+	result = errors.Join(result, a.lag.Unregister())
+	a.publisher.Close()
+	return errors.Join(result, closePool(ctx, a.pool))
+}
+
+func (a *App) shutdownTransports(ctx context.Context) error {
+	grpcDone := make(chan struct{})
+	go func() {
+		a.grpcServer.GracefulStop()
+		close(grpcDone)
+	}()
 	var result error
 	if err := a.server.Shutdown(ctx); err != nil {
 		result = fmt.Errorf("shutdown HTTP: %w", err)
@@ -83,15 +128,11 @@ func (a *App) shutdown(ctx context.Context) error {
 			result = errors.Join(result, fmt.Errorf("close HTTP: %w", closeErr))
 		}
 	}
-	if err := a.poller.Shutdown(ctx); err != nil {
-		result = errors.Join(result, fmt.Errorf("остановка опроса координат: %w", err))
-	}
-	a.push.Close()
-	if err := a.telemetry.Shutdown(ctx); err != nil {
-		result = errors.Join(result, fmt.Errorf("shutdown telemetry: %w", err))
-	}
-	if err := closePool(ctx, a.pool); err != nil {
-		result = errors.Join(result, err)
+	select {
+	case <-grpcDone:
+	case <-ctx.Done():
+		a.grpcServer.Stop()
+		result = errors.Join(result, fmt.Errorf("shutdown gRPC: %w", ctx.Err()))
 	}
 	return result
 }

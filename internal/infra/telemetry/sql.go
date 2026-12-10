@@ -36,7 +36,8 @@ func SQLMetadata(query string) (operation, collection string) {
 		if candidate == "public" && i+2 < len(words) {
 			candidate = strings.ToLower(words[i+2])
 		}
-		if candidate == "trips" || candidate == "trip_status_history" || candidate == "trip_positions" {
+		switch candidate {
+		case "trips", "trip_status_history", "trip_positions", "processed_commands":
 			return operation, candidate
 		}
 		return operation, ""

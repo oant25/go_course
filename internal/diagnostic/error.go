@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+
+	"google.golang.org/grpc/status"
 )
 
 func Kind(err error) string {
@@ -22,7 +24,20 @@ func Kind(err error) string {
 	if SQLState(err) != "" {
 		return "database_error"
 	}
+	if rpcStatus(err) != nil {
+		return "grpc_error"
+	}
 	return "internal_error"
+}
+
+func rpcStatus(err error) *status.Status {
+	if typed, ok := errors.AsType[interface {
+		error
+		GRPCStatus() *status.Status
+	}](err); ok {
+		return typed.GRPCStatus()
+	}
+	return nil
 }
 
 func SQLState(err error) string {
@@ -83,6 +98,9 @@ func Attributes(err error) []slog.Attr {
 	}
 	visit(err, 0)
 	attrs := []slog.Attr{slog.String("error_type", Kind(err)), slog.Any("error_chain", chain)}
+	if rpc := rpcStatus(err); rpc != nil {
+		attrs = append(attrs, slog.String("grpc_status", rpc.Code().String()))
+	}
 	state := SQLState(err)
 	if state != "" {
 		attrs = append(attrs, slog.String("sqlstate", state), slog.String("db_error", databaseMessage(state)))

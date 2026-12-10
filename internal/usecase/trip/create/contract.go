@@ -16,6 +16,15 @@ type tripRepository interface {
 	AddStatusChange(context.Context, uuid.UUID, *trip.Status, trip.Status, time.Time) error
 }
 
+type commandInbox interface {
+	ReserveCommand(ctx context.Context, commandID, tripID uuid.UUID) (inserted bool, err error)
+}
+
+type commandRepository interface {
+	tripRepository
+	commandInbox
+}
+
 type txManager interface {
 	Do(context.Context, func(context.Context) error) error
 }

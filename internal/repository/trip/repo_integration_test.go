@@ -121,7 +121,7 @@ func newService(pool *pgxpool.Pool) scenarios {
 	}
 	repo := triprepo.New(pool, testTimeout)
 	tx := transaction.New(pool, testTimeout)
-	return scenarios{create.New(repo, tx, clock.System{}, identifier.UUID{}, events), get.New(repo), finish.New(repo, tx, clock.System{}, events)}
+	return scenarios{create.NewWithInbox(repo, tx, clock.System{}, identifier.UUID{}, events), get.New(repo), finish.New(repo, tx, clock.System{}, events)}
 }
 
 func (s scenarios) Create(ctx context.Context, in model.CreateTripInput) (trip.Trip, error) {

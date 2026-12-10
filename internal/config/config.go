@@ -13,6 +13,8 @@ import (
 type Config struct {
 	Telemetry       Telemetry
 	Positions       Positions
+	Broker          Broker
+	GRPCAddr        string
 	ServiceName     string
 	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
@@ -45,6 +47,8 @@ func Load() (Config, error) {
 		ServiceName:     r.string("OTEL_SERVICE_NAME"),
 		Telemetry:       r.telemetry(),
 		Positions:       r.positions(),
+		Broker:          r.broker(),
+		GRPCAddr:        r.address(grpcAddrEnv, false),
 		LogLevel:        r.logLevel("LOG_LEVEL"),
 		ShutdownTimeout: r.duration("SHUTDOWN_TIMEOUT"),
 		HTTP: HTTP{

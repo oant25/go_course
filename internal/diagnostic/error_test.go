@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/oant25/go_course/internal/diagnostic"
 )
@@ -33,6 +35,20 @@ func TestQueryDiagnostics(t *testing.T) {
 		}
 		if tc.logged == "" && strings.Contains(out, "db_query") || tc.logged != "" && !strings.Contains(out, tc.logged) {
 			t.Fatalf("некорректный шаблон запроса: %s", out)
+		}
+	}
+}
+
+func TestRPCDiagnostics(t *testing.T) {
+	const privateDetail = "внутренний ответ Push Service"
+	for _, code := range []codes.Code{codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted} {
+		err := fmt.Errorf("запрос координаты: %w", status.Error(code, privateDetail))
+		var log strings.Builder
+		logger := slog.New(slog.NewJSONHandler(&log, nil))
+		logger.LogAttrs(t.Context(), slog.LevelWarn, "ошибка запроса", diagnostic.Attributes(err)...)
+		out := log.String()
+		if !strings.Contains(out, `"grpc_status":"`+code.String()+`"`) || strings.Contains(out, privateDetail) {
+			t.Fatalf("некорректная запись журнала: %s", out)
 		}
 	}
 }

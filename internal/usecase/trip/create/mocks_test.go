@@ -72,6 +72,113 @@ func (mr *MocktripRepositoryMockRecorder) Create(arg0, arg1 any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MocktripRepository)(nil).Create), arg0, arg1)
 }
 
+// MockcommandInbox is a mock of commandInbox interface.
+type MockcommandInbox struct {
+	ctrl     *gomock.Controller
+	recorder *MockcommandInboxMockRecorder
+	isgomock struct{}
+}
+
+// MockcommandInboxMockRecorder is the mock recorder for MockcommandInbox.
+type MockcommandInboxMockRecorder struct {
+	mock *MockcommandInbox
+}
+
+// NewMockcommandInbox creates a new mock instance.
+func NewMockcommandInbox(ctrl *gomock.Controller) *MockcommandInbox {
+	mock := &MockcommandInbox{ctrl: ctrl}
+	mock.recorder = &MockcommandInboxMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockcommandInbox) EXPECT() *MockcommandInboxMockRecorder {
+	return m.recorder
+}
+
+// ReserveCommand mocks base method.
+func (m *MockcommandInbox) ReserveCommand(ctx context.Context, commandID, tripID uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReserveCommand", ctx, commandID, tripID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReserveCommand indicates an expected call of ReserveCommand.
+func (mr *MockcommandInboxMockRecorder) ReserveCommand(ctx, commandID, tripID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReserveCommand", reflect.TypeOf((*MockcommandInbox)(nil).ReserveCommand), ctx, commandID, tripID)
+}
+
+// MockcommandRepository is a mock of commandRepository interface.
+type MockcommandRepository struct {
+	ctrl     *gomock.Controller
+	recorder *MockcommandRepositoryMockRecorder
+	isgomock struct{}
+}
+
+// MockcommandRepositoryMockRecorder is the mock recorder for MockcommandRepository.
+type MockcommandRepositoryMockRecorder struct {
+	mock *MockcommandRepository
+}
+
+// NewMockcommandRepository creates a new mock instance.
+func NewMockcommandRepository(ctrl *gomock.Controller) *MockcommandRepository {
+	mock := &MockcommandRepository{ctrl: ctrl}
+	mock.recorder = &MockcommandRepositoryMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockcommandRepository) EXPECT() *MockcommandRepositoryMockRecorder {
+	return m.recorder
+}
+
+// AddStatusChange mocks base method.
+func (m *MockcommandRepository) AddStatusChange(arg0 context.Context, arg1 uuid.UUID, arg2 *trip.Status, arg3 trip.Status, arg4 time.Time) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AddStatusChange", arg0, arg1, arg2, arg3, arg4)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// AddStatusChange indicates an expected call of AddStatusChange.
+func (mr *MockcommandRepositoryMockRecorder) AddStatusChange(arg0, arg1, arg2, arg3, arg4 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddStatusChange", reflect.TypeOf((*MockcommandRepository)(nil).AddStatusChange), arg0, arg1, arg2, arg3, arg4)
+}
+
+// Create mocks base method.
+func (m *MockcommandRepository) Create(arg0 context.Context, arg1 trip.Trip) (trip.Trip, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Create", arg0, arg1)
+	ret0, _ := ret[0].(trip.Trip)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Create indicates an expected call of Create.
+func (mr *MockcommandRepositoryMockRecorder) Create(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockcommandRepository)(nil).Create), arg0, arg1)
+}
+
+// ReserveCommand mocks base method.
+func (m *MockcommandRepository) ReserveCommand(ctx context.Context, commandID, tripID uuid.UUID) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReserveCommand", ctx, commandID, tripID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReserveCommand indicates an expected call of ReserveCommand.
+func (mr *MockcommandRepositoryMockRecorder) ReserveCommand(ctx, commandID, tripID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReserveCommand", reflect.TypeOf((*MockcommandRepository)(nil).ReserveCommand), ctx, commandID, tripID)
+}
+
 // MocktxManager is a mock of txManager interface.
 type MocktxManager struct {
 	ctrl     *gomock.Controller
